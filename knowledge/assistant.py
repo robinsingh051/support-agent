@@ -6,7 +6,7 @@ search -> write -> do the sources check out? -> yes: finish / no: say "I don't k
 from typing import TypedDict
 
 from django.conf import settings
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
@@ -28,7 +28,7 @@ Customer question: {question}"""
 
 
 class Draft(BaseModel):
-    """The shape Gemini must reply in."""
+    """The shape the model must reply in."""
 
     answered: bool = Field(description="True only if the articles answer the question")
     answer: str = Field(description="The reply to the customer, empty if not answered")
@@ -44,14 +44,15 @@ class State(TypedDict, total=False):
     sources: list[Article]
 
 
-def ask_gemini(prompt: str) -> Draft:
-    llm = ChatGoogleGenerativeAI(
-        model=settings.GEMINI_MODEL,
-        google_api_key=settings.GEMINI_API_KEY,
+def ask_llm(prompt: str) -> Draft:
+    llm = ChatGroq(
+        model=settings.GROQ_MODEL,
+        api_key=settings.GROQ_API_KEY,
+        temperature=0,
         timeout=60,
         max_retries=2,
     )
-    return llm.with_structured_output(Draft, method="json_schema").invoke(prompt)
+    return llm.with_structured_output(Draft, method="json_schema", strict=True).invoke(prompt)
 
 
 def search(state: State) -> State:
@@ -63,11 +64,11 @@ def write(state: State) -> State:
         f"[{number}] {chunk.article.title}\n{chunk.text}"
         for number, chunk in enumerate(state["chunks"], start=1)
     )
-    return {"draft": ask_gemini(PROMPT.format(articles=articles, question=state["question"]))}
+    return {"draft": ask_llm(PROMPT.format(articles=articles, question=state["question"]))}
 
 
 def check_sources(state: State) -> str:
-    """Trust the answer only if it names articles we really gave to Gemini."""
+    """Trust the answer only if it names articles we really gave to the model."""
     draft, count = state["draft"], len(state["chunks"])
     real = bool(draft.sources) and all(1 <= number <= count for number in draft.sources)
     return "finish" if draft.answered and draft.answer.strip() and real else "dont_know"

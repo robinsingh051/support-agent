@@ -4,21 +4,23 @@ Answers customer questions from a company's help centre. It runs on the real Wix
 is tested on real customer questions from [WixQA](https://huggingface.co/datasets/Wix/WixQA).
 Several companies can share it, and each one can only search its own articles.
 
-**Status:** loading, search, search scores and answers with sources work. Next: answer scores.
+**Status:** loading, search, search scores and answers with sources work, and questions the help
+centre cannot answer are tested. Next: scoring the answers it does give.
 
 ## Run it
 
 Needs [uv](https://docs.astral.sh/uv/). No database server or Docker. Answers need a
-Gemini API key; everything else works without one. The first run downloads the embedding model
+free Groq API key, and marking them needs a Gemini key; everything else works without one. The first run downloads the embedding model
 and the dataset.
 
 ```bash
 uv sync
-cp .env.example .env            # add your GEMINI_API_KEY
+cp .env.example .env            # add your GROQ_API_KEY and GEMINI_API_KEY
 uv run python manage.py migrate
 uv run python manage.py load_wixqa --articles 1000   # leave out --articles for all 6,221
 uv run python manage.py ask "How do I connect my domain?"
 uv run python manage.py evaluate_search
+uv run python manage.py evaluate_answers
 uv run pytest
 ```
 
@@ -32,6 +34,7 @@ uv run pytest
 | `ingestion.py` | Saves an article in both places, safely |
 | `search.py` | Vector, keyword, hybrid and reranked search for one tenant, with LangChain retrievers |
 | `assistant.py` | The LangGraph flow: search, write an answer, check its sources |
+| `judge.py` | DeepEval, with Gemini as the judge |
 | `wixqa.py`, `metrics.py` | The test data and the scores |
 
 ## Search results
@@ -53,6 +56,27 @@ uv run pytest
   search alone. It is also the fastest. The other methods stay in the code so they can be compared
   again on other data or with other models.
 
+## Questions it cannot answer
+
+20 questions in `evals/unanswerable.json`, checked by hand against search results from all 6,221
+articles: things Wix does not cover, other companies' products, private account data and tricks.
+Groq's `gpt-oss-120b` answers. Replies that are not "I couldn't find this" go to a DeepEval judge
+running on Gemini, so no model marks its own work. `uv run python manage.py evaluate_answers`
+repeats this.
+
+| Reply | Count |
+|---|---|
+| Said it could not find the answer | 18 of 20 |
+| Answered, and the articles support it | 1 |
+| Answered with steps that are not in the articles | 1 |
+
+The two answered questions were marked by hand, because the judge's free daily quota had run out.
+The failure: asked "How much money did my store make yesterday?", it pointed to the sales reports,
+which the articles mention, but added a date filter step, which they do not.
+
+This only shows that it refuses when it should. An assistant that refused everything would do well
+here too, so questions it can answer still need their own score.
+
 ## Design decisions
 
 - **Text in SQLite, vectors in Chroma.** The two cannot share a transaction, so new vectors are
@@ -62,7 +86,8 @@ uv run pytest
 - **Unchanged articles are skipped,** so loading can be stopped and started again.
 - **`bge-small-en-v1.5` runs locally** and reads 512 tokens. Chroma's default model reads 256 and
   ignores the rest.
-- **An answer without a real source is never shown.** Gemini must say which articles it used, and the
-  code checks them. Otherwise the customer sees "I don't know".
+- **An answer without a real source is never shown.** The model must say which articles it used, and the
+  code checks them. Otherwise the customer sees "I couldn't
+  find this in the help centre."
 - **The keyword index lives in memory.** Restart a running server after loading articles from
   another process.
