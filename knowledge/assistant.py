@@ -66,6 +66,7 @@ class State(TypedDict, total=False):
     draft: Draft
     answer: str
     sources: list[Article]
+    proof: list[tuple[Part, Article]]  # each sentence or step, with the article that proves it
 
 
 def ask_llm(messages: list[BaseMessage]) -> Draft:
@@ -123,11 +124,12 @@ def finish(state: State) -> State:
     return {
         "answer": "\n".join(part.text.strip() for part in parts),
         "sources": list(dict.fromkeys(articles)),
+        "proof": list(zip(parts, articles, strict=True)),
     }
 
 
 def dont_know(state: State) -> State:
-    return {"answer": DONT_KNOW, "sources": []}
+    return {"answer": DONT_KNOW, "sources": [], "proof": []}
 
 
 builder = StateGraph(State)

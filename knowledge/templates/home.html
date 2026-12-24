@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help centre assistant</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2312302a'/%3E%3Crect x='3' y='6' width='10' height='4' fill='%23ffe45c'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+  <style>
+    :root {
+      --page: #e3ebe6; --ink: #12302a; --soft: #48635b; --line: #a9bfb5;
+      --marker: #ffe45c; --button: #12302a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--page); color: var(--ink);
+      font: 400 1.0625rem/1.55 "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+    }
+    main { max-width: 68rem; margin: 0 auto; padding: clamp(2rem, 7vw, 5.5rem) 1.25rem 4rem; }
+    h1 { font-size: clamp(2.3rem, 6.5vw, 4.4rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; margin: 0; max-width: 14ch; text-wrap: balance; }
+    mark { background: linear-gradient(transparent 12%, var(--marker) 12% 92%, transparent 92%); color: inherit; padding: 0 .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+    .intro { max-width: 34rem; color: var(--soft); margin: 1.25rem 0 2.25rem; }
+    .compact h1 { font-size: 1.35rem; letter-spacing: -.02em; max-width: none; }
+    .compact .intro, .compact .examples { display: none; }
+    .compact .ask { margin-top: 1.25rem; }
+
+    .ask { display: flex; border-bottom: 3px solid var(--ink); }
+    .ask input {
+      flex: 1; min-width: 0; border: 0; background: none; color: inherit;
+      font: inherit; font-size: clamp(1.1rem, 2.6vw, 1.5rem); font-weight: 600; padding: .8rem .25rem;
+    }
+    .ask input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
+    .ask:focus-within { background: #f1f6f3; }
+    .ask input:focus { outline: none; }
+    .ask button { border: 0; background: var(--button); color: #fff; font: inherit; font-weight: 600; padding: 0 1.6rem; cursor: pointer; }
+    .ask button:hover { background: #21564b; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #21564b; outline-offset: 3px; }
+    .examples { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin-top: 1rem; }
+    .examples button { border: 0; background: none; color: var(--ink); font: inherit; padding: .35rem 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .3em; }
+    .examples button:hover { text-decoration-color: var(--ink); }
+    .busy button { opacity: .55; cursor: progress; }
+
+    .steps { list-style: none; margin: 1.5rem 0 0; padding: 0; color: var(--soft); font-size: .95rem; }
+    .steps li { display: grid; grid-template-columns: 1.1rem 13.5rem 1fr auto; align-items: baseline; padding: .3rem 0; }
+    .steps li::before { content: ""; width: .5rem; height: .5rem; background: var(--ink); align-self: center; }
+    .steps .running::before { background: var(--marker); outline: 2px solid var(--ink); }
+    .steps .name { color: var(--ink); font-weight: 600; }
+    .steps .time { font-variant-numeric: tabular-nums; }
+    .steps .items { grid-column: 3 / -1; }
+    .reply { margin-top: 2.5rem; }
+    .heads, .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3.5rem; }
+    .heads h2 { font-size: 1rem; font-weight: 600; color: var(--soft); margin: 0 0 .6rem; }
+    .rows { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+    .row { border-top: 1px solid var(--line); padding: 1.15rem 0; }
+    .row p { margin: 0; }
+    .says { font-size: 1.2rem; font-weight: 600; line-height: 1.4; }
+    blockquote { margin: 0; overflow-wrap: anywhere; }
+    .row a, footer a { color: var(--soft); text-underline-offset: .2em; }
+    .row a { display: inline-block; margin-top: .45rem; font-size: .95rem; }
+    .row a:hover, footer a:hover { color: var(--ink); }
+    .notice { max-width: 38rem; }
+    .notice h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 .6rem; }
+    .notice p, .error { color: var(--soft); margin: 0; }
+    .error { margin-top: .75rem; color: #8c2415; font-weight: 600; }
+    footer { margin-top: 4.5rem; color: var(--soft); font-size: .95rem; max-width: 42rem; }
+
+    @media (max-width: 44rem) {
+      .heads { display: none; }
+      .row { grid-template-columns: 1fr; gap: .7rem; }
+      .steps li { grid-template-columns: 1.1rem 1fr auto; }
+      .steps .outcome { grid-column: 2; grid-row: 2; }
+      .steps .time { grid-column: 3; grid-row: 1; }
+      .steps .items { display: none; }
+      .ask button { padding: 0 1.1rem; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .row mark { background-size: 0 100%; background-repeat: no-repeat; animation: highlight .6s ease-out .25s forwards; }
+      .steps .running::before { animation: pulse .9s ease-in-out infinite alternate; }
+      @keyframes pulse { to { opacity: .35; } }
+      @keyframes highlight { to { background-size: 100% 100%; } }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Answers that <mark>show their proof</mark></h1>
+  <p class="intro">Ask about the Wix help centre. Every line of the answer comes with the words it is based on. If the articles don’t cover it, you’ll be told so.</p>
+
+  <form class="ask" action="{% url 'ask' %}">
+    {% csrf_token %}
+    <input name="question" aria-label="Your question" placeholder="Type your question" maxlength="300" required autocomplete="off" autofocus>
+    <button>Ask</button>
+  </form>
+  <div class="examples">
+    {% for example in examples %}<button type="button">{{ example }}</button>{% endfor %}
+  </div>
+  <noscript><p class="error">This page needs JavaScript to show each step.</p></noscript>
+
+  <ol class="steps" aria-live="polite"></ol>
+  <div class="result" aria-live="polite"></div>
+
+  <footer>Unofficial demo, not run by Wix. It uses the public <a href="https://huggingface.co/datasets/Wix/WixQA">WixQA dataset</a>, and AI answers can be wrong. Don’t enter personal details.</footer>
+</main>
+<script>
+  const main = document.querySelector("main");
+  const form = document.querySelector(".ask");
+  const steps = document.querySelector(".steps");
+  const result = document.querySelector(".result");
+
+  function add(parent, tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text; // article titles are shown as text, never as HTML
+    parent.append(element);
+    return element;
+  }
+
+  // The server sends one of three messages: a step started, a step finished, or the reply.
+  function show(message) {
+    if (message.started) {
+      add(add(steps, "li", "running", ""), "span", "name", message.started);
+    } else if (message.finished) {
+      const step = steps.lastElementChild;
+      step.className = "";
+      add(step, "span", "outcome", message.finished);
+      add(step, "span", "time", `${message.seconds.toFixed(2)} s`);
+      if (message.items) add(step, "span", "items", message.items.join(" · "));
+    } else {
+      result.innerHTML = message.reply; // built by a Django template, which escapes it
+    }
+  }
+
+  async function ask() {
+    const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+    if (!response.ok) throw new Error(response.status);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let waiting = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      // One message per line. The last piece may be half a line, so keep it for later.
+      const lines = (waiting + value).split("\n");
+      waiting = lines.pop();
+      for (const line of lines) show(JSON.parse(line));
+    }
+    if (!result.innerHTML) throw new Error("The stream ended early");
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (main.classList.contains("busy")) return; // ignore a second click while waiting
+    main.classList.add("compact", "busy");
+    steps.replaceChildren();
+    result.replaceChildren();
+    try {
+      await ask();
+    } catch {
+      steps.querySelector(".running")?.classList.remove("running");
+      add(result, "p", "error", "Something went wrong. Please reload the page and try again.");
+    }
+    main.classList.remove("busy");
+  });
+
+  for (const example of document.querySelectorAll(".examples button")) {
+    example.addEventListener("click", () => {
+      form.question.value = example.textContent;
+      form.requestSubmit();
+    });
+  }
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ Answers customer questions from a company's help centre. It runs on the real Wix
 is tested on real customer questions from [WixQA](https://huggingface.co/datasets/Wix/WixQA).
 Several companies can share it, and each one can only search its own articles.
 
-**Status:** loading, search, search scores and answers with sources work, and questions the help
+**Status:** the web page, loading, search, search scores and answers with quotes work, and questions the help
 centre cannot answer are tested. Next: scoring the answers it does give.
 
 ## Run it
@@ -18,6 +18,7 @@ uv sync
 cp .env.example .env            # add your GROQ_API_KEY and GEMINI_API_KEY
 uv run python manage.py migrate
 uv run python manage.py load_wixqa --articles 1000   # leave out --articles for all 6,221
+uv run python manage.py runserver    # then open http://127.0.0.1:8000
 uv run python manage.py ask "How do I connect my domain?"
 uv run python manage.py evaluate_search
 uv run python manage.py evaluate_answers
@@ -35,6 +36,7 @@ uv run pytest
 | `search.py` | Vector, keyword, hybrid and reranked search for one tenant, with LangChain retrievers |
 | `assistant.py` | The LangGraph flow: search, write an answer, check its quotes |
 | `judge.py` | DeepEval, with Gemini as the judge |
+| `views.py`, `templates/` | The web page: streams each step, then shows each sentence next to its quote |
 | `wixqa.py`, `metrics.py` | The test data and the scores |
 
 ## Search results
@@ -113,5 +115,7 @@ support what the assistant said. The check stops invented sources, not misread o
   decides, not the prompt.
 - **Rules, articles and the customer's question are separate messages,** so outside text never
   becomes part of the rules. This makes tricks harder, not impossible.
+- **The page streams steps, not the answer.** LangGraph reports each step as it finishes. The answer
+  is held back until its quotes are checked, so nobody sees text that is about to be rejected.
 - **The keyword index lives in memory.** Restart a running server after loading articles from
   another process.

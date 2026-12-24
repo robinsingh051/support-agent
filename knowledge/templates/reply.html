@@ -1,0 +1,26 @@
+{% if unavailable %}
+  <section class="reply notice" role="alert">
+    <h2>The assistant can’t answer right now</h2>
+    <p>The AI service is busy or has reached its daily limit. Please try again later.</p>
+  </section>
+{% elif reply.proof %}
+  <section class="reply" aria-label="Answer">
+    <div class="heads" aria-hidden="true"><h2>Answer</h2><h2>Proof from the help centre</h2></div>
+    <ol class="rows">
+      {% for part, article in reply.proof %}
+        <li class="row">
+          <p class="says">{{ part.text }}</p>
+          <div>
+            <blockquote><mark>{{ part.quote }}</mark></blockquote>
+            {% ifchanged article.url %}<a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a>{% endifchanged %}
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% elif reply %}
+  <section class="reply notice">
+    <h2>{{ reply.answer }}</h2>
+    <p>The assistant only answers when it can quote an article. Try different words, or ask about one thing at a time.</p>
+  </section>
+{% endif %}
