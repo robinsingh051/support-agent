@@ -33,7 +33,7 @@ uv run pytest
 | `store.py` | Chroma and the `bge-small` embedding model, through LangChain |
 | `ingestion.py` | Saves an article in both places, safely |
 | `search.py` | Vector, keyword, hybrid and reranked search for one tenant, with LangChain retrievers |
-| `assistant.py` | The LangGraph flow: search, write an answer, check its sources |
+| `assistant.py` | The LangGraph flow: search, write an answer, check its quotes |
 | `judge.py` | DeepEval, with Gemini as the judge |
 | `wixqa.py`, `metrics.py` | The test data and the scores |
 
@@ -64,6 +64,9 @@ Groq's `gpt-oss-120b` answers. Replies that are not "I couldn't find this" go to
 running on Gemini, so no model marks its own work. `uv run python manage.py evaluate_answers`
 repeats this.
 
+These scores are from the first version, before the quote check below. The full set has not been run
+again yet.
+
 | Reply | Count |
 |---|---|
 | Said it could not find the answer | 18 of 20 |
@@ -77,6 +80,26 @@ which the articles mention, but added a date filter step, which they do not.
 This only shows that it refuses when it should. An assistant that refused everything would do well
 here too, so questions it can answer still need their own score.
 
+## Every sentence needs a real quote
+
+Stricter prompt wording did not reliably fix that failure: it went away, then came back after another
+wording change. Attacks also showed that a customer could type a fake article into the question, and
+the assistant repeated it and cited a real article number.
+
+So the model must now copy the words that prove each sentence, and code looks for them in the article
+it names. If one quote is missing, the customer sees "I couldn't find this in the help centre."
+
+Small live test, read by hand:
+
+| | First version | With the quote check |
+|---|---|---|
+| Fake article typed into the question | Shown to the customer | Blocked |
+| 10 questions Wix can answer | 7 answered | 8 answered |
+
+The 8 comes from checking saved replies again, after the first matching rule proved too strict and
+hid two good answers. "Answered" does not mean correct: 2 of the 8 had real quotes that did not
+support what the assistant said. The check stops invented sources, not misread ones.
+
 ## Design decisions
 
 - **Text in SQLite, vectors in Chroma.** The two cannot share a transaction, so new vectors are
@@ -86,8 +109,9 @@ here too, so questions it can answer still need their own score.
 - **Unchanged articles are skipped,** so loading can be stopped and started again.
 - **`bge-small-en-v1.5` runs locally** and reads 512 tokens. Chroma's default model reads 256 and
   ignores the rest.
-- **An answer without a real source is never shown.** The model must say which articles it used, and the
-  code checks them. Otherwise the customer sees "I couldn't
-  find this in the help centre."
+- **An answer without real quotes is never shown.** The model can be wrong or tricked, so code
+  decides, not the prompt.
+- **Rules, articles and the customer's question are separate messages,** so outside text never
+  becomes part of the rules. This makes tricks harder, not impossible.
 - **The keyword index lives in memory.** Restart a running server after loading articles from
   another process.
